@@ -970,6 +970,58 @@ async fn test_parsing_multiple_baseurl() {
 }
 
 
+#[tokio::test]
+async fn test_parsing_content_steering() {
+    setup_logging();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::new(30, 0))
+        .gzip(true)
+        .build()
+        .expect("creating HTTP client");
+    let url = "https://dash.akamaized.net/akamai/tos/tears-live-steering-1.mpd";
+    let xml = client.get(url)
+        .send().await
+        .expect("requesting MPD content")
+        .text().await
+        .expect("fetching MPD content");
+    let mpd = parse(&xml);
+    let mpd = mpd.unwrap();
+    assert_eq!(mpd.ContentSteering.len(), 1);
+    assert!(mpd.ContentSteering.first().unwrap()
+            .queryBeforeStart.is_some_and(|qbs| qbs.eq(&false)));
+    assert!(mpd.base_url.iter().any(|bu| bu.serviceLocation.as_ref().is_some_and(|sl| sl.eq("alpha"))));
+}
+
+
+// This manifest has the serviceLocation attributes at the Representation level, instead of at the
+// MPD top level.
+#[tokio::test]
+async fn test_parsing_content_steering_rep() {
+    setup_logging();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::new(30, 0))
+        .gzip(true)
+        .build()
+        .expect("creating HTTP client");
+    let url = "https://dash.akamaized.net/akamai/tos/tears-blend-steering.mpd";
+    let xml = client.get(url)
+        .send().await
+        .expect("requesting MPD content")
+        .text().await
+        .expect("fetching MPD content");
+    let mpd = parse(&xml);
+    let mpd = mpd.unwrap();
+    assert_eq!(mpd.ContentSteering.len(), 1);
+    assert!(mpd.ContentSteering.first().unwrap()
+            .queryBeforeStart.is_some_and(|qbs| qbs.eq(&false)));
+    assert!(mpd.periods.iter().all(
+        |p| p.adaptations.iter().all(
+            |a| a.representations.iter().all(
+                |r| r.BaseURL.iter().any(
+                    |bu| bu.serviceLocation.as_ref().is_some_and(|sl| sl.eq("beta")))))));
+}
+
+
 // From a list of streams at
 //   https://garfnet.org.uk/cms/tables/radio-frequencies/internet-radio-player/bbc-national-and-local-radio-dash-streams/
 //

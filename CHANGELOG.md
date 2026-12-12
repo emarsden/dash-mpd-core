@@ -1,6 +1,11 @@
 # Changelog
 
 
+## [0.1.1] - Unreleased
+
+- Add the `MPD.ContentSteering` element.
+
+
 ## [0.1.0] - 2026-10-04
 
 - Initial release of the crate. The crate contains struct definitions needed for parsing and

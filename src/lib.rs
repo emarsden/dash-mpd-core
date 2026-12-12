@@ -2179,6 +2179,7 @@ pub struct MPD {
     pub UTCTiming: Vec<UTCTiming>,
     /// Correction for leap seconds, used by the DASH Low Latency specification.
     pub LeapSecondInformation: Option<LeapSecondInformation>,
+    pub ContentSteering: Vec<ContentSteering>,
 }
 
 impl std::fmt::Display for MPD {
