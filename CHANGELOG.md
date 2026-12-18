@@ -1,9 +1,11 @@
 # Changelog
 
 
-## [0.1.1] - Unreleased
+## [0.1.1] - 2026-12-18
 
 - Add the `MPD.ContentSteering` element.
+
+- Update crate dependencies.
 
 
 ## [0.1.0] - 2026-10-04
