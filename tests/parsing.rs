@@ -347,6 +347,8 @@ fn test_parse_low_latency() {
 }
 
 
+// In 202612 this test stream changed and no longer includes any low latency features...
+#[ignore]
 #[tokio::test]
 async fn test_parse_low_latency_usp() {
     setup_logging();
@@ -380,6 +382,41 @@ async fn test_parse_low_latency_usp() {
                 |st| st.SegmentTimeline.is_some()))));
 }
 
+
+#[tokio::test]
+async fn test_parse_low_latency_vos() {
+    setup_logging();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::new(30, 0))
+        .build()
+        .expect("creating HTTP client");
+    let url = "https://cdn-vos-ppp-01.vos360.video/Content/DASH_DASH/Live/channel(DAITestLowLat)/master.mpd";
+    let xml = client.get(url)
+        .header("Accept", "application/dash+xml,video/vnd.mpeg.dash.mpd")
+        .send().await
+        .expect("requesting MPD content")
+        .text().await
+        .expect("fetching MPD content");
+    let mpd = parse(&xml).unwrap();
+    assert_eq!(mpd.mpdtype, Some(String::from("dynamic")));
+    assert_eq!(mpd.ServiceDescription.first().unwrap().scopes.len(), 1);
+    assert!(mpd.ServiceDescription.first().as_ref().is_some_and(
+        |sd| sd.Latency.iter().all(
+            |l| l.max.is_some_and(
+                |m| 7999.9 < m && m < 8000.1))));
+    assert!(mpd.ServiceDescription.first().as_ref().is_some_and(
+        |sd| sd.PlaybackRate.iter().all(
+            |pbr| 0.94 < pbr.min.unwrap() && pbr.min.unwrap() < 0.96)));
+    assert!(mpd.UTCTiming.iter().all(
+        |utc| utc.value.as_ref().is_some_and(
+            |v| v.contains("time.akamai.com"))));
+    assert!(mpd.LeapSecondInformation.is_some_and(
+        |lsi| lsi.availabilityStartLeapOffset.is_some_and(|aslo| aslo == 0)));
+    assert!(mpd.periods.iter().all(
+        |p| p.adaptations.iter().all(
+            |a| a.SegmentTemplate.as_ref().is_some_and(
+                |st| st.SegmentTimeline.is_some()))));
+}
 
 
 #[test]
@@ -1160,4 +1197,30 @@ async fn test_parsing_thumbnails() {
     let adap = &period.adaptations[0];
     assert!(adap.codecs.as_ref().is_some_and(|c| c.eq("jpeg")));
 }
+
+
+#[tokio::test]
+async fn test_parsing_infplatform() {
+    setup_logging();
+    let url = "https://vod.infiniteplatform.tv/dash/vod-clear/ElephantsDream/default.mpd";
+    let client = reqwest::Client::builder()
+        .timeout(Duration::new(30, 0))
+        .gzip(true)
+        .build()
+        .expect("creating HTTP client");
+    let xml = client.get(url)
+        .header("Accept", "application/dash+xml,video/vnd.mpeg.dash.mpd")
+        .send().await
+        .expect("requesting MPD content")
+        .text().await
+        .expect("fetching MPD content");
+    let mpd = parse(&xml);
+    let mpd = mpd.unwrap();
+    assert_eq!(mpd.periods.len(), 1);
+    let period = &mpd.periods[0];
+    assert!(period.adaptations.iter().all(
+        |a| a.representations.iter().all(
+            |r| r.scanType.as_ref().is_some_and(|st| st.eq("progressive")))));
+}
+
 
